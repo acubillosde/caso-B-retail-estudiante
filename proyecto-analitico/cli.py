@@ -5,6 +5,7 @@ Uso:
     python cli.py cargar
     python cli.py entrenar --fecha-corte 2023-11-01 --registrar
     python cli.py validar --fecha-corte 2023-11-01
+    python cli.py monitorear-drift
 """
 from __future__ import annotations
 
@@ -17,6 +18,7 @@ import typer
 from retail.config import RUTA_CONFIG_DEFAULT, cargar_config
 from retail.data.loader import cargar_interacciones
 from retail.models.train import entrenar as entrenar_modelo
+from retail.monitoring.drift import evaluar_drift_historico
 from retail.validation.checks import estimar_costo_pipeline, verificar_sin_leakage_temporal
 
 app = typer.Typer(help=__doc__)
@@ -72,6 +74,22 @@ def validar(
     resultado = {"sin_leakage": True, **resultado_costo}
     typer.echo(f"Validación completa: {resultado}")
     return resultado
+
+
+@app.command("monitorear-drift")
+def monitorear_drift(config_path: Path = typer.Option(RUTA_CONFIG_DEFAULT, "--config")) -> dict:
+    """Corre el overlap top-N semanal sobre todo el histórico disponible."""
+    config = cargar_config(config_path)
+    data = cargar_interacciones(config)
+    historico = evaluar_drift_historico(data, config)
+
+    resumen = {
+        "semanas_evaluadas": len(historico),
+        "semanas_con_alerta": int(historico["alerta_disparada"].sum()),
+        "overlap_promedio": float(historico["overlap_topn"].mean()),
+    }
+    typer.echo(resumen)
+    return resumen
 
 
 if __name__ == "__main__":
