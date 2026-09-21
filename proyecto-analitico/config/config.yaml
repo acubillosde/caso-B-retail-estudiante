@@ -1,0 +1,52 @@
+# Configuración del proyecto analítico del Caso B (retail).
+
+warehouse:
+  host_env: WAREHOUSE_HOST
+  port_env: WAREHOUSE_PORT
+  db_env: WAREHOUSE_DB_NAME
+  password_env: DATA_SCIENTIST_RETAIL_PASSWORD
+  usuario: data_scientist_retail
+  host_default: localhost
+  port_default: "5433"
+  db_default: dw_curso_mlops
+  esquema: curated_retail
+  tabla: interacciones_features
+
+features:
+  # Ventana reciente para la popularidad ajustada (Estrategia A, Sprint
+  # 1): no todo el histórico pesa igual -- una compra de hace 6 meses no
+  # debería contar lo mismo que una de ayer.
+  ventana_dias_popularidad: 30
+  top_n_recomendacion: 10
+
+modelos:
+  nombre_registro_mlflow: recomendacion-retail
+  experimento_mlflow: recomendacion-retail-proyecto-analitico
+  tracking_uri_default: "sqlite:///mlflow.db"
+
+validacion:
+  # Umbral de caída de overlap top-N que dispara reentrenamiento
+  # automático (Sprint 2, Estrategia C) -- fija este valor con la
+  # evidencia que tú mismo generes en el Sprint 1 (Exhibit 3): ¿a qué
+  # nivel de agregación (categoría o producto) el overlap resulta una
+  # señal accionable, y no puro ruido?
+  overlap_topn_umbral_alerta: 0.5
+  ventana_dias_overlap: 30
+  # Top-N de CATEGORÍAS para el overlap de drift -- deliberadamente
+  # distinto de `features.top_n_recomendacion` (que es de productos).
+  # El catálogo tiene 10 categorías en total: usar top-10 ahí haría que
+  # "top-N" fuera siempre el 100% del catálogo (overlap=1.0 trivial,
+  # sin importar el drift real). Con 5 sí hay margen para que el ranking
+  # cambie de una ventana a otra.
+  top_n_categorias_drift: 5
+
+monitoreo:
+  drift_share_umbral: 0.3
+
+costos:
+  # Estimación de costo de cómputo por reentrenamiento (Sprint 2: comparar
+  # Estrategia B -- reentrenamiento continuo -- contra Estrategia C --
+  # activado por umbral). Valores de referencia; ajustables sin tocar
+  # código.
+  costo_por_reentrenamiento_usd: 15
+  reentrenamientos_anuales_estrategia_b: 365
